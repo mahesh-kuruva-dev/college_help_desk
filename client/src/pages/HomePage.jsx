@@ -24,6 +24,7 @@ export default function HomePage() {
       <StudentLifeSection />
       <EventsGallery />
       <HiringStatsSection />
+      <h1>hello 
       <Footer />
 
     </div>
