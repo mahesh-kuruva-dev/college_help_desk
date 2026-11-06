@@ -1,45 +1,20 @@
 
-import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { authApi } from "../services/auth.service.js";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-
-    authApi.me()
-      .then((data) => {
-        if (active) setUser(data.user);
-      })
-      .catch(() => {
-        if (active) navigate("/login", { replace: true });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
+  const { user, logout } = useAuth();
 
   async function handleLogout() {
     try {
-      await authApi.logout();
+      await logout();
       toast.success("Logged out successfully.");
-      navigate("/");
+      navigate("/login", { replace: true });
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.message || "Logout failed.");
     }
-  }
-
-  if (loading || !user) {
-    return <main className="p-10 text-center">Loading your dashboard...</main>;
   }
 
   return (

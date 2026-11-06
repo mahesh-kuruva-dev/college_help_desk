@@ -110,8 +110,6 @@ router.post("/register", async (req, res, next) => {
     const result = await users.insertOne(user);
     user._id = result.insertedId;
 
-    setAuthCookie(res, createToken(user));
-
     return res.status(201).json({
       message: "Account created successfully.",
       user: publicUser(user),
@@ -126,13 +124,16 @@ router.post("/register", async (req, res, next) => {
   }
 });
 
-// Login
+
+//login
+
 router.post("/login", async (req, res, next) => {
   try {
     const email =
       typeof req.body.email === "string"
         ? req.body.email.trim().toLowerCase()
         : "";
+
     const password =
       typeof req.body.password === "string" ? req.body.password : "";
 
@@ -145,12 +146,28 @@ router.post("/login", async (req, res, next) => {
     const users = await getUsersCollection();
     const user = await users.findOne({ email });
 
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      return res.status(401).json({
-        message: "Invalid email or password.",
+    // Case 1: Email is not registered
+    if (!user) {
+      return res.status(404).json({
+        code: "ACCOUNT_NOT_FOUND",
+        message: "No account found with this email. Please sign up first.",
       });
     }
 
+    // Case 2: Account exists, but password is incorrect
+    const passwordMatches = await bcrypt.compare(
+      password,
+      user.passwordHash
+    );
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        code: "INVALID_PASSWORD",
+        message: "Incorrect password. Please try again.",
+      });
+    }
+
+    // Case 3: Successful login
     setAuthCookie(res, createToken(user));
 
     return res.json({
@@ -164,35 +181,36 @@ router.post("/login", async (req, res, next) => {
 
 // Current logged-in user
 router.get("/me", async (req, res) => {
+  const token = req.cookies?.edureach_token;
+
+  if (!token || !process.env.JWT_SECRET) {
+    return res.status(401).json({ message: "Not logged in." });
+  }
+
+  let payload;
   try {
-    const token = req.cookies?.edureach_token;
-
-    if (!token || !process.env.JWT_SECRET) {
-      return res.status(401).json({ message: "Not logged in." });
-    }
-
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-
-    if (typeof payload === "string" || !ObjectId.isValid(payload.sub)) {
-      return res.status(401).json({ message: "Invalid session." });
-    }
-
-    const users = await getUsersCollection();
-    const user = await users.findOne(
-      { _id: new ObjectId(payload.sub) },
-      { projection: { passwordHash: 0 } }
-    );
-
-    if (!user) {
-      return res.status(401).json({ message: "Account not found." });
-    }
-
-    return res.json({ user: publicUser(user) });
+    payload = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
     return res.status(401).json({
       message: "Session expired. Please log in again.",
     });
   }
+
+  if (typeof payload === "string" || !ObjectId.isValid(payload.sub)) {
+    return res.status(401).json({ message: "Invalid session." });
+  }
+
+  const users = await getUsersCollection();
+  const user = await users.findOne(
+    { _id: new ObjectId(payload.sub) },
+    { projection: { passwordHash: 0 } }
+  );
+
+  if (!user) {
+    return res.status(401).json({ message: "Account not found." });
+  }
+
+  return res.json({ user: publicUser(user) });
 });
 
 // Logout

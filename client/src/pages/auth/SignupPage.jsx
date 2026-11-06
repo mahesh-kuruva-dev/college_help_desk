@@ -1,14 +1,18 @@
 
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 import toast from "react-hot-toast";
 import { authApi } from "../../services/auth.service.js";
 
 export default function SignupPage() {
-  const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+    const navigate = useNavigate();
+    const location = useLocation();
+
+    const [name, setName] = useState("");
+    const [email, setEmail] = useState(
+      location.state?.email || ""
+    );
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,14 +34,16 @@ export default function SignupPage() {
 
     try {
       await authApi.register({ name, email, password });
+
       toast.success("Account created successfully!");
-      navigate("/dashboard");
+      navigate("/login", { replace: true, state: { email } });
     } catch (error) {
       toast.error(error.message);
     } finally {
       setLoading(false);
     }
   }
+
 
   return (
     <main className="min-h-[80vh] bg-cream px-4 py-12 flex items-center justify-center">
